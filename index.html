@@ -169,43 +169,58 @@
       color: #888888;
     }
 
-    /* Header Navbar */
+    /* Header Navbar - Compact & Minimal */
     #top-header {
       position: absolute;
       top: 0;
       left: 0;
       width: 100%;
-      height: 56px;
+      height: 46px;
       z-index: 100;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 20px;
+      padding: 0 14px;
+      transition: opacity 0.3s ease;
     }
 
     .app-brand {
       display: flex;
       align-items: center;
+      gap: 8px;
     }
 
     .brand-name {
       font-weight: 900;
-      font-size: 1.2rem;
-      letter-spacing: 3px;
+      font-size: 1rem;
+      letter-spacing: 2px;
       color: #ffffff;
+    }
+
+    .mode-badge {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .header-center {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
     }
 
     .segmented-control {
       display: flex;
       background: rgba(0, 0, 0, 0.6);
-      padding: 3px;
-      border-radius: 8px;
+      padding: 2px;
+      border-radius: 6px;
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
 
@@ -213,9 +228,9 @@
       background: transparent;
       border: none;
       color: #888888;
-      padding: 6px 14px;
-      border-radius: 6px;
-      font-size: 0.85rem;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.75rem;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.2s ease;
@@ -234,38 +249,38 @@
     .header-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
     }
 
     .btn-ar-action {
       background: rgba(255, 255, 255, 0.1);
       border: 1px solid rgba(255, 255, 255, 0.2);
       color: #ffffff;
-      padding: 7px 14px;
-      border-radius: 8px;
+      padding: 5px 12px;
+      border-radius: 6px;
       font-weight: 600;
-      font-size: 0.85rem;
+      font-size: 0.75rem;
       cursor: pointer;
       transition: background 0.2s ease;
     }
 
-    .btn-ar-action:hover {
+    .btn-ar-action:hover, .btn-ar-action.active {
       background: #ffffff;
       color: #000000;
     }
 
     .icon-btn {
-      width: 36px;
-      height: 36px;
+      width: 32px;
+      height: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.12);
       color: #ffffff;
-      border-radius: 8px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: background 0.2s ease;
+      transition: background 0.2s ease, opacity 0.2s ease;
     }
 
     .icon-btn:hover {
@@ -273,14 +288,43 @@
     }
 
     .icon {
-      width: 16px;
-      height: 16px;
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Floating UI Restore Button (shown when UI is hidden) */
+    #btn-restore-ui {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 9999;
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(15, 15, 15, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+    }
+
+    body.ui-hidden #btn-restore-ui {
+      opacity: 0.9;
+      pointer-events: auto;
+    }
+
+    /* UI Hide Mode Transitions */
+    body.ui-hidden #top-header,
+    body.ui-hidden #left-toolbar,
+    body.ui-hidden #coordinates-hud,
+    body.ui-hidden #walk-controls-overlay,
+    body.ui-hidden #hero-start-container {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.3s ease;
     }
 
     /* Hero "Start Tour" Button */
     .hero-container {
       position: absolute;
-      bottom: 40px;
+      bottom: 30px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 100;
@@ -297,52 +341,53 @@
     .btn-start-tour {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       background: #ffffff;
       color: #000000;
       border: none;
-      padding: 14px 34px;
-      border-radius: 30px;
+      padding: 10px 24px;
+      border-radius: 24px;
       font-weight: 800;
-      font-size: 1.05rem;
+      font-size: 0.85rem;
       letter-spacing: 0.5px;
       cursor: pointer;
-      box-shadow: 0 10px 30px rgba(255, 255, 255, 0.25);
+      box-shadow: 0 8px 24px rgba(255, 255, 255, 0.2);
       transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
 
     .btn-start-tour:hover {
       transform: scale(1.04);
-      box-shadow: 0 14px 40px rgba(255, 255, 255, 0.4);
+      box-shadow: 0 12px 30px rgba(255, 255, 255, 0.35);
     }
 
     .icon-play {
-      width: 18px;
-      height: 18px;
+      width: 15px;
+      height: 15px;
     }
 
-    /* Left Sidebar Tools */
+    /* Left Sidebar Tools - Compact */
     #left-toolbar {
       position: absolute;
-      top: 70px;
-      right: 20px;
+      top: 56px;
+      right: 14px;
       z-index: 100;
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding: 8px;
+      gap: 6px;
+      padding: 6px;
+      transition: opacity 0.3s ease;
     }
 
     .tool-btn {
-      width: 40px;
-      height: 40px;
+      width: 32px;
+      height: 32px;
       display: flex;
       align-items: center;
       justify-content: center;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.12);
       color: #888888;
-      border-radius: 8px;
+      border-radius: 6px;
       cursor: pointer;
       transition: all 0.2s ease;
     }
@@ -357,25 +402,27 @@
       color: #000000;
     }
 
-    /* HUD LTR Coordinates Box */
+    /* HUD LTR Coordinates Box - Compact Top Left */
     #coordinates-hud {
       position: absolute;
-      top: 70px;
-      left: 20px;
+      top: 56px;
+      left: 14px;
       z-index: 100;
-      padding: 8px 16px;
+      padding: 4px 10px;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
       direction: ltr;
+      font-size: 0.75rem;
+      transition: opacity 0.3s ease;
     }
 
     .hud-item {
-      font-size: 0.85rem;
+      font-size: 0.75rem;
       color: #888888;
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
 
     .hud-item span:first-child {
@@ -392,7 +439,7 @@
 
     .hud-divider {
       color: rgba(255, 255, 255, 0.2);
-      font-size: 0.8rem;
+      font-size: 0.7rem;
     }
 
     /* Touchscreen Walk Controls Overlay */
@@ -407,7 +454,8 @@
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      padding: 30px;
+      padding: 20px;
+      transition: opacity 0.3s ease;
     }
 
     .walk-overlay.hidden {
@@ -417,22 +465,22 @@
     /* Speed Controls */
     .speed-control-panel {
       position: absolute;
-      bottom: 30px;
+      bottom: 20px;
       left: 50%;
       transform: translateX(-50%);
       pointer-events: auto;
       display: flex;
-      gap: 4px;
-      padding: 4px;
+      gap: 3px;
+      padding: 3px;
     }
 
     .speed-btn {
       background: transparent;
       border: none;
       color: #888888;
-      padding: 6px 14px;
-      border-radius: 6px;
-      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 0.75rem;
       cursor: pointer;
       transition: all 0.2s ease;
     }
@@ -443,64 +491,57 @@
       font-weight: 700;
     }
 
-    /* Clean D-Pad Container at Bottom Left */
-    .dpad-box {
+    /* Smooth Circular Touch Joystick Container at Bottom Left */
+    .joystick-box {
       pointer-events: auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 8px;
-      gap: 4px;
       position: absolute;
-      bottom: 30px;
-      left: 30px;
+      bottom: 20px;
+      left: 20px;
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: rgba(10, 10, 10, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      touch-action: none;
     }
 
-    .dpad-row {
-      display: flex;
-      gap: 4px;
-    }
-
-    .dpad-btn {
-      width: 48px;
-      height: 48px;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      color: #ffffff;
-      border-radius: 8px;
-      font-size: 1.1rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      touch-action: manipulation;
-      transition: background 0.15s ease, transform 0.1s ease;
-    }
-
-    .dpad-btn:active, .dpad-btn.pressed {
+    .joystick-knob {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
       background: #ffffff;
-      color: #000000;
-      transform: scale(0.94);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: transform 0.05s ease-out;
     }
 
     /* Responsive adjustments */
     @media (max-width: 768px) {
       #top-header {
-        padding: 0 12px;
+        padding: 0 10px;
       }
       .lighting-control { display: none; }
       .btn-start-tour {
-        padding: 12px 24px;
-        font-size: 0.95rem;
+        padding: 10px 20px;
+        font-size: 0.8rem;
       }
       #coordinates-hud {
-        top: auto;
-        bottom: 110px;
-        left: 12px;
+        top: 52px;
+        left: 10px;
       }
-      .dpad-box {
-        bottom: 20px;
-        left: 20px;
+      .joystick-box {
+        bottom: 16px;
+        left: 16px;
+        width: 84px;
+        height: 84px;
       }
     }
   </style>
@@ -543,11 +584,19 @@
     </div>
   </div>
 
+  <!-- Floating Restore UI Button (Visible when UI is hidden) -->
+  <button id="btn-restore-ui" class="icon-btn" title="إظهار الواجهة">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+  </button>
+
   <!-- Minimalist Header Bar -->
   <header id="top-header" class="glass-header">
     <div class="header-left">
       <div class="app-brand">
         <span class="brand-name">NUURI</span>
+      </div>
+      <div class="mode-badge">
+        <span id="mode-status-text">نظرة عامة (360°)</span>
       </div>
     </div>
 
@@ -573,8 +622,8 @@
         <span>📱 واقع افتراضي (Gyro)</span>
       </button>
 
-      <button id="btn-ar" class="btn-ar-action">
-        <span>واقع معزز (AR)</span>
+      <button id="btn-toggle-ui" class="icon-btn" title="إخفاء الواجهة بالكامل">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
       </button>
 
       <button id="btn-fullscreen" class="icon-btn" title="ملء الشاشة">
@@ -618,16 +667,9 @@
 
   <!-- Touchscreen Walk Controls Overlay -->
   <div id="walk-controls-overlay" class="walk-overlay hidden">
-    <!-- Bottom Left Clean D-Pad Touch Controls -->
-    <div id="dpad-container" class="dpad-box glass-panel">
-      <div class="dpad-row">
-        <button id="dpad-up" class="dpad-btn">▲</button>
-      </div>
-      <div class="dpad-row">
-        <button id="dpad-left" class="dpad-btn">◄</button>
-        <button id="dpad-down" class="dpad-btn">▼</button>
-        <button id="dpad-right" class="dpad-btn">►</button>
-      </div>
+    <!-- Bottom Left Smooth Circular Touch Joystick -->
+    <div id="joystick-container" class="joystick-box">
+      <div id="joystick-knob" class="joystick-knob"></div>
     </div>
 
     <!-- Speed Controls & Mobile Gyro VR Toggle -->
@@ -868,6 +910,7 @@
         this.onTransitionComplete = null;
 
         this.keys = { forward: false, backward: false, left: false, right: false, sprint: false };
+        this.joystickVector = { x: 0, y: 0 };
         this.isTouchLooking = false;
 
         this.isGyroActive = false;
@@ -875,9 +918,14 @@
         this.baseQuaternion = null;
         this.initialGyroQuaternion = null;
         this.gyroListenerBound = false;
+        this.lastScreenAngle = null;
 
         this.initKeyboardListeners();
         this.initTouchLookListeners();
+      }
+
+      setJoystickInput(x, y) {
+        this.joystickVector = { x, y };
       }
 
       async toggleGyro() {
@@ -925,6 +973,13 @@
             const beta = event.beta ? THREE.MathUtils.degToRad(event.beta) : 0;
             const gamma = event.gamma ? THREE.MathUtils.degToRad(event.gamma) : 0;
             const screenAngle = window.orientation || (window.screen && window.screen.orientation && window.screen.orientation.angle) || 0;
+            
+            // iPad / Tablet orientation fix: reset base calibration if iPad rotates between portrait & landscape
+            if (this.lastScreenAngle !== null && this.lastScreenAngle !== screenAngle) {
+              this.baseQuaternion = null;
+            }
+            this.lastScreenAngle = screenAngle;
+
             const orient = THREE.MathUtils.degToRad(screenAngle);
 
             euler.set(beta, alpha, -gamma, 'YXZ');
@@ -1033,7 +1088,7 @@
       initTouchLookListeners() {
         let lastX = 0, lastY = 0;
         const onPointerDown = (e) => {
-          if (e.target.closest('button, .glass-panel, .glass-hud, #dpad-container')) return;
+          if (e.target.closest('button, .glass-panel, .glass-hud, #joystick-container')) return;
           this.isTouchLooking = true;
           lastX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
           lastY = e.clientY || (e.touches && e.touches[0].clientY) || 0;
@@ -1064,13 +1119,6 @@
         window.addEventListener('touchstart', onPointerDown, { passive: true });
         window.addEventListener('touchmove', onPointerMove, { passive: true });
         window.addEventListener('touchend', onPointerUp, { passive: true });
-      }
-
-      setDpadDirection(dirStr, active) {
-        if (dirStr === 'up') this.keys.forward = active;
-        if (dirStr === 'down') this.keys.backward = active;
-        if (dirStr === 'left') this.keys.left = active;
-        if (dirStr === 'right') this.keys.right = active;
       }
 
       update(delta) {
@@ -1122,6 +1170,9 @@
             if (this.keys.left) strafePower -= 1;
             if (this.keys.right) strafePower += 1;
 
+            if (Math.abs(this.joystickVector.y) > 0.05) forwardPower = -this.joystickVector.y;
+            if (Math.abs(this.joystickVector.x) > 0.05) strafePower = this.joystickVector.x;
+
             const sinYaw = Math.sin(this.yaw);
             const cosYaw = Math.cos(this.yaw);
             const fwdX = -sinYaw, fwdZ = -cosYaw;
@@ -1154,6 +1205,9 @@
           if (this.keys.backward) forwardPower -= 1;
           if (this.keys.left) strafePower -= 1;
           if (this.keys.right) strafePower += 1;
+
+          if (Math.abs(this.joystickVector.y) > 0.05) forwardPower = -this.joystickVector.y;
+          if (Math.abs(this.joystickVector.x) > 0.05) strafePower = this.joystickVector.x;
 
           const sinYaw = Math.sin(this.yaw);
           const cosYaw = Math.cos(this.yaw);
@@ -1190,46 +1244,103 @@
       }
     }
 
-    // === 3. AR/VR MANAGER WITH NATIVE MOBILE CAMERA AR (Android ARCore & iOS QuickLook) ===
-    class ARVRManager {
-      constructor(renderer, scene, camera, model) {
-        this.renderer = renderer;
-        this.scene = scene;
-        this.camera = camera;
-        this.model = model;
-        this.arButtonElement = null;
-        this.initWebXR();
+    // === 3. VIRTUAL TOUCH JOYSTICK CONTROLLER ===
+    class VirtualJoystick {
+      constructor(container, knob, onChange) {
+        this.container = container;
+        this.knob = knob;
+        this.onChange = onChange;
+        this.active = false;
+        this.touchId = null;
+        this.maxRadius = 32;
+
+        this.initEvents();
       }
 
-      initWebXR() {
-        if ('xr' in navigator) {
-          navigator.xr.isSessionSupported('immersive-ar').then((supported) => {
-            if (supported) {
-              this.arButtonElement = ARButton.createButton(this.renderer, {
-                requiredFeatures: ['hit-test'],
-                optionalFeatures: ['dom-overlay'],
-                domOverlay: { root: document.body }
-              });
-              this.arButtonElement.style.display = 'none';
-              document.body.appendChild(this.arButtonElement);
+      initEvents() {
+        const handleStart = (e) => {
+          e.preventDefault();
+          if (this.active) return;
+          const touch = e.touches ? e.touches[0] : e;
+          this.touchId = touch.identifier !== undefined ? touch.identifier : 'mouse';
+          this.active = true;
+          this.updatePosition(touch.clientX, touch.clientY);
+        };
+
+        const handleMove = (e) => {
+          if (!this.active) return;
+          let touch = null;
+          if (e.touches) {
+            for (let i = 0; i < e.touches.length; i++) {
+              if (e.touches[i].identifier === this.touchId) {
+                touch = e.touches[i];
+                break;
+              }
             }
-          });
+          } else {
+            touch = e;
+          }
+          if (touch) {
+            e.preventDefault();
+            this.updatePosition(touch.clientX, touch.clientY);
+          }
+        };
+
+        const handleEnd = (e) => {
+          if (!this.active) return;
+          if (e.touches && this.touchId !== 'mouse') {
+            let stillActive = false;
+            for (let i = 0; i < e.touches.length; i++) {
+              if (e.touches[i].identifier === this.touchId) {
+                stillActive = true;
+                break;
+              }
+            }
+            if (stillActive) return;
+          }
+          this.active = false;
+          this.touchId = null;
+          this.resetKnob();
+        };
+
+        this.container.addEventListener('touchstart', handleStart, { passive: false });
+        window.addEventListener('touchmove', handleMove, { passive: false });
+        window.addEventListener('touchend', handleEnd, { passive: false });
+        window.addEventListener('touchcancel', handleEnd, { passive: false });
+
+        this.container.addEventListener('mousedown', handleStart);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+      }
+
+      updatePosition(clientX, clientY) {
+        const rect = this.container.getBoundingClientRect();
+        const centerX = rect.left + rect.width / 2;
+        const centerY = rect.top + rect.height / 2;
+
+        let deltaX = clientX - centerX;
+        let deltaY = clientY - centerY;
+        const dist = Math.hypot(deltaX, deltaY);
+
+        if (dist > this.maxRadius) {
+          deltaX = (deltaX / dist) * this.maxRadius;
+          deltaY = (deltaY / dist) * this.maxRadius;
+        }
+
+        this.knob.style.transform = `translate(calc(-50% + ${deltaX}px), calc(-50% + ${deltaY}px))`;
+
+        const normX = deltaX / this.maxRadius;
+        const normY = deltaY / this.maxRadius;
+
+        if (this.onChange) {
+          this.onChange(normX, normY);
         }
       }
 
-      setModel(model) { this.model = model; }
-
-      // Launch Native Camera Mobile AR on iPhone / iPad / Android phones!
-      launchAR() {
-        const arViewer = document.getElementById('ar-viewer');
-        if (arViewer && typeof arViewer.activateAR === 'function') {
-          // Native Mobile AR launch on Android (ARCore / SceneViewer) and iPhone/iPad (QuickLook)
-          arViewer.activateAR();
-        } else if (this.arButtonElement) {
-          this.arButtonElement.click();
-        } else {
-          // If viewing from laptop browser, explain how mobile camera AR works
-          alert('📱 الواقع المعزز (AR) مخصص للهواتف والآيباد:\n\nعند فتح الرابط من هاتفك المحمول (Android أو iPhone/iPad) والضغط على هذا الزر، ستفتح كاميرا الهاتف مباشرة وتستطيع إسقاط وتكبير/تصغير مجسم المبنى في غرفتك أو الشارع الواقعي!');
+      resetKnob() {
+        this.knob.style.transform = 'translate(-50%, -50%)';
+        if (this.onChange) {
+          this.onChange(0, 0);
         }
       }
     }
@@ -1249,6 +1360,7 @@
     const btnOrbit = document.getElementById('btn-mode-orbit');
     const btnWalk = document.getElementById('btn-mode-walk');
     const walkOverlay = document.getElementById('walk-controls-overlay');
+    const modeStatusText = document.getElementById('mode-status-text');
 
     const sceneManager = new SceneManager(container);
     const controlManager = new ControlManager(
@@ -1297,6 +1409,7 @@
         btnOrbit.classList.remove('active');
         walkOverlay.classList.remove('hidden');
         controlManager.setMode('walk');
+        if (modeStatusText) modeStatusText.textContent = 'وضع المشي التفاعلي';
       });
     });
 
@@ -1306,6 +1419,7 @@
       walkOverlay.classList.add('hidden');
       heroStartContainer.classList.remove('hidden');
       controlManager.setMode('orbit');
+      if (modeStatusText) modeStatusText.textContent = 'نظرة عامة (360°)';
     });
 
     btnWalk.addEventListener('click', () => {
@@ -1316,8 +1430,32 @@
       controlManager.animateToEntrance(entrancePos, entranceLookAt, () => {
         walkOverlay.classList.remove('hidden');
         controlManager.setMode('walk');
+        if (modeStatusText) modeStatusText.textContent = 'وضع المشي التفاعلي';
       });
     });
+
+    // Initialize Touch Joystick
+    const joystickContainer = document.getElementById('joystick-container');
+    const joystickKnob = document.getElementById('joystick-knob');
+    if (joystickContainer && joystickKnob) {
+      new VirtualJoystick(joystickContainer, joystickKnob, (x, y) => {
+        controlManager.setJoystickInput(x, y);
+      });
+    }
+
+    // UI Hide / Show Toggle Buttons
+    const btnToggleUI = document.getElementById('btn-toggle-ui');
+    const btnRestoreUI = document.getElementById('btn-restore-ui');
+    if (btnToggleUI) {
+      btnToggleUI.addEventListener('click', () => {
+        document.body.classList.add('ui-hidden');
+      });
+    }
+    if (btnRestoreUI) {
+      btnRestoreUI.addEventListener('click', () => {
+        document.body.classList.remove('ui-hidden');
+      });
+    }
 
     const lightBtns = {
       day: document.getElementById('btn-light-day'),
@@ -1356,6 +1494,7 @@
       btnWalk.classList.remove('active');
       walkOverlay.classList.add('hidden');
       controlManager.setMode('orbit');
+      if (modeStatusText) modeStatusText.textContent = 'نظرة عامة (360°)';
     });
 
     const btnLockHeight = document.getElementById('btn-lock-height');
@@ -1378,11 +1517,6 @@
       }
     });
 
-    // Tap AR Button to launch Mobile Camera AR on Android or iPhone/iPad!
-    document.getElementById('btn-ar').addEventListener('click', () => {
-      arvrManager.launchAR();
-    });
-
     // Mobile Gyro VR Motion Tracking Button Handler
     const btnGyroHeader = document.getElementById('btn-gyro');
     const btnGyroTool = document.getElementById('btn-gyro-tool');
@@ -1398,27 +1532,6 @@
     if (btnGyroHeader) btnGyroHeader.addEventListener('click', handleGyroToggle);
     if (btnGyroTool) btnGyroTool.addEventListener('click', handleGyroToggle);
     if (btnGyroWalk) btnGyroWalk.addEventListener('click', handleGyroToggle);
-
-    const dpadDirs = ['up', 'down', 'left', 'right'];
-    dpadDirs.forEach((dir) => {
-      const btn = document.getElementById(`dpad-${dir}`);
-      if (!btn) return;
-      const start = (e) => {
-        e.preventDefault();
-        btn.classList.add('pressed');
-        controlManager.setDpadDirection(dir, true);
-      };
-      const stop = (e) => {
-        e.preventDefault();
-        btn.classList.remove('pressed');
-        controlManager.setDpadDirection(dir, false);
-      };
-      btn.addEventListener('touchstart', start, { passive: false });
-      btn.addEventListener('touchend', stop, { passive: false });
-      btn.addEventListener('mousedown', start);
-      btn.addEventListener('mouseup', stop);
-      btn.addEventListener('mouseleave', stop);
-    });
 
     const clock = new THREE.Clock();
     sceneManager.renderer.setAnimationLoop(() => {
