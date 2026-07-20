@@ -8,6 +8,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   
+  <!-- Google Model-Viewer for Native Mobile Camera AR (Android ARCore & iOS QuickLook) -->
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
+
   <style>
     /* Reset & Base Styles */
     * {
@@ -36,6 +39,16 @@
       top: 0;
       left: 0;
       z-index: 1;
+    }
+
+    /* Hidden native AR model-viewer container */
+    #ar-viewer {
+      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
     }
 
     /* Strict Black & White Glassmorphism Design System */
@@ -69,6 +82,11 @@
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 8px;
+    }
+
+    .ltr-box {
+      direction: ltr !important;
+      text-align: left !important;
     }
 
     /* Minimal Loading Screen */
@@ -501,6 +519,16 @@
   <!-- 3D Canvas Container -->
   <div id="canvas-container"></div>
 
+  <!-- Hidden Native Mobile Camera AR Engine (Android ARCore & iOS QuickLook) -->
+  <model-viewer 
+    id="ar-viewer" 
+    src="./nury.glb" 
+    ar 
+    ar-modes="webxr scene-viewer quick-look" 
+    camera-controls 
+    shadow-intensity="1">
+  </model-viewer>
+
   <!-- Minimalist Loading Screen -->
   <div id="loading-screen" class="glass-panel">
     <div class="loader-content">
@@ -541,6 +569,10 @@
     </div>
 
     <div class="header-right">
+      <button id="btn-gyro" class="btn-ar-action" title="تفعيل/إلغاء تتبع حركة الهاتف (VR Gyro)">
+        <span>📱 واقع افتراضي (Gyro)</span>
+      </button>
+
       <button id="btn-ar" class="btn-ar-action">
         <span>واقع معزز (AR)</span>
       </button>
@@ -561,6 +593,9 @@
 
   <!-- Left Sidebar Floating Tools -->
   <aside id="left-toolbar" class="glass-sidebar">
+    <button id="btn-gyro-tool" class="tool-btn" title="تفعيل تتبع حركة الشاشة والهاتف (Gyro VR)">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="3" ry="3"/><path d="M12 18h.01"/><path d="M8 6h8"/></svg>
+    </button>
     <button id="btn-reset-cam" class="tool-btn" title="إعادة ضبط الكاميرا">
       <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
     </button>
@@ -595,11 +630,12 @@
       </div>
     </div>
 
-    <!-- Speed Controls -->
+    <!-- Speed Controls & Mobile Gyro VR Toggle -->
     <div class="speed-control-panel glass-panel">
       <button id="btn-speed-slow" class="speed-btn">بطيء</button>
       <button id="btn-speed-normal" class="speed-btn active">عادي</button>
       <button id="btn-speed-fast" class="speed-btn">سريع</button>
+      <button id="btn-gyro-walk" class="speed-btn" title="حركة الهاتف 360°">📱 حركة الهاتف (Gyro)</button>
     </div>
   </div>
 
@@ -834,15 +870,86 @@
         this.keys = { forward: false, backward: false, left: false, right: false, sprint: false };
         this.isTouchLooking = false;
 
+        this.isGyroActive = false;
+        this.gyroQuaternion = null;
+        this.baseQuaternion = null;
+        this.initialGyroQuaternion = null;
+        this.gyroListenerBound = false;
+
         this.initKeyboardListeners();
         this.initTouchLookListeners();
+      }
+
+      async toggleGyro() {
+        if (this.isGyroActive) {
+          this.isGyroActive = false;
+          this.baseQuaternion = null;
+          this.initialGyroQuaternion = null;
+          return false;
+        }
+
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          try {
+            const state = await DeviceOrientationEvent.requestPermission();
+            if (state === 'granted') {
+              this.startGyro();
+              return true;
+            } else {
+              alert('تم رفض إذن الوصول لمستشعر الحركة (Gyroscope) في الجهاز.');
+              return false;
+            }
+          } catch (e) {
+            console.error(e);
+            alert('تعذر طلب إذن مستشعر الحركة.');
+            return false;
+          }
+        } else if ('DeviceOrientationEvent' in window) {
+          this.startGyro();
+          return true;
+        } else {
+          alert('مستشعر الحركة (Gyroscope) غير مدعوم على هذا الجهاز.');
+          return false;
+        }
+      }
+
+      startGyro() {
+        if (!this.gyroListenerBound) {
+          const zee = new THREE.Vector3(0, 0, 1);
+          const euler = new THREE.Euler();
+          const q0 = new THREE.Quaternion();
+          const q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+
+          this.onDeviceOrientation = (event) => {
+            if (!this.isGyroActive) return;
+            const alpha = event.alpha ? THREE.MathUtils.degToRad(event.alpha) : 0;
+            const beta = event.beta ? THREE.MathUtils.degToRad(event.beta) : 0;
+            const gamma = event.gamma ? THREE.MathUtils.degToRad(event.gamma) : 0;
+            const screenAngle = window.orientation || (window.screen && window.screen.orientation && window.screen.orientation.angle) || 0;
+            const orient = THREE.MathUtils.degToRad(screenAngle);
+
+            euler.set(beta, alpha, -gamma, 'YXZ');
+            const q = new THREE.Quaternion();
+            q.setFromEuler(euler);
+            q.multiply(q1);
+            q.multiply(q0.setFromAxisAngle(zee, -orient));
+
+            this.gyroQuaternion = q;
+          };
+
+          window.addEventListener('deviceorientation', this.onDeviceOrientation.bind(this), true);
+          this.gyroListenerBound = true;
+        }
+
+        this.isGyroActive = true;
+        this.baseQuaternion = null;
+        this.initialGyroQuaternion = null;
       }
 
       setMode(mode) {
         this.mode = mode;
         if (mode === 'orbit') {
-          this.orbitControls.enabled = true;
-          this.orbitControls.autoRotate = true;
+          this.orbitControls.enabled = !this.isGyroActive;
+          this.orbitControls.autoRotate = !this.isGyroActive;
         } else if (mode === 'walk') {
           this.orbitControls.enabled = false;
           this.orbitControls.autoRotate = false;
@@ -896,7 +1003,7 @@
         this.yaw = 0;
         this.pitch = 0;
         this.velocity.set(0, 0, 0);
-        this.orbitControls.autoRotate = true;
+        this.orbitControls.autoRotate = !this.isGyroActive;
       }
 
       initKeyboardListeners() {
@@ -933,7 +1040,7 @@
         };
 
         const onPointerMove = (e) => {
-          if (!this.isTouchLooking || this.isTransitioning) return;
+          if (!this.isTouchLooking || this.isTransitioning || this.isGyroActive) return;
           const clientX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
           const clientY = e.clientY || (e.touches && e.touches[0].clientY) || 0;
           const deltaX = clientX - lastX;
@@ -994,7 +1101,51 @@
           return;
         }
 
-        if (this.mode === 'orbit') {
+        if (this.isGyroActive && this.gyroQuaternion) {
+          if (!this.baseQuaternion) {
+            this.baseQuaternion = this.camera.quaternion.clone();
+            this.initialGyroQuaternion = this.gyroQuaternion.clone().invert();
+          }
+          const targetQ = this.baseQuaternion.clone().multiply(this.initialGyroQuaternion).multiply(this.gyroQuaternion);
+          this.camera.quaternion.slerp(targetQ, 0.25);
+
+          const dir = new THREE.Vector3();
+          this.camera.getWorldDirection(dir);
+          this.yaw = Math.atan2(-dir.x, -dir.z);
+          this.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.99, 0.99));
+
+          if (this.mode === 'walk') {
+            this.moveVector.set(0, 0, 0);
+            let forwardPower = 0, strafePower = 0;
+            if (this.keys.forward) forwardPower += 1;
+            if (this.keys.backward) forwardPower -= 1;
+            if (this.keys.left) strafePower -= 1;
+            if (this.keys.right) strafePower += 1;
+
+            const sinYaw = Math.sin(this.yaw);
+            const cosYaw = Math.cos(this.yaw);
+            const fwdX = -sinYaw, fwdZ = -cosYaw;
+            const rightX = cosYaw, rightZ = -sinYaw;
+
+            const currentSpeed = (this.keys.sprint ? this.speedMultiplier * 1.6 : this.speedMultiplier);
+            const targetVelX = (fwdX * forwardPower + rightX * strafePower) * currentSpeed;
+            const targetVelZ = (fwdZ * forwardPower + rightZ * strafePower) * currentSpeed;
+
+            this.velocity.x += (targetVelX - this.velocity.x) * Math.min(delta * 10, 1.0);
+            this.velocity.z += (targetVelZ - this.velocity.z) * Math.min(delta * 10, 1.0);
+
+            this.camera.position.x += this.velocity.x * delta;
+            this.camera.position.z += this.velocity.z * delta;
+
+            const maxBound = 45;
+            this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -maxBound, maxBound);
+            this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -maxBound, maxBound);
+
+            if (this.lockHeight) {
+              this.camera.position.y = this.eyeHeight;
+            }
+          }
+        } else if (this.mode === 'orbit') {
           this.orbitControls.update();
         } else if (this.mode === 'walk') {
           this.moveVector.set(0, 0, 0);
@@ -1039,7 +1190,7 @@
       }
     }
 
-    // === 3. AR/VR MANAGER ===
+    // === 3. AR/VR MANAGER WITH NATIVE MOBILE CAMERA AR (Android ARCore & iOS QuickLook) ===
     class ARVRManager {
       constructor(renderer, scene, camera, model) {
         this.renderer = renderer;
@@ -1068,11 +1219,17 @@
 
       setModel(model) { this.model = model; }
 
+      // Launch Native Camera Mobile AR on iPhone / iPad / Android phones!
       launchAR() {
-        if (this.arButtonElement) {
+        const arViewer = document.getElementById('ar-viewer');
+        if (arViewer && typeof arViewer.activateAR === 'function') {
+          // Native Mobile AR launch on Android (ARCore / SceneViewer) and iPhone/iPad (QuickLook)
+          arViewer.activateAR();
+        } else if (this.arButtonElement) {
           this.arButtonElement.click();
         } else {
-          alert('📱 لتشغيل الواقع المعزز (AR) على جهازك:\nيرجى فتح الموقع من متصفح يدعم AR (مثل خوذات VR أو أجهزة أندرويد المتوافقة مع ARCore).');
+          // If viewing from laptop browser, explain how mobile camera AR works
+          alert('📱 الواقع المعزز (AR) مخصص للهواتف والآيباد:\n\nعند فتح الرابط من هاتفك المحمول (Android أو iPhone/iPad) والضغط على هذا الزر، ستفتح كاميرا الهاتف مباشرة وتستطيع إسقاط وتكبير/تصغير مجسم المبنى في غرفتك أو الشارع الواقعي!');
         }
       }
     }
@@ -1221,9 +1378,26 @@
       }
     });
 
+    // Tap AR Button to launch Mobile Camera AR on Android or iPhone/iPad!
     document.getElementById('btn-ar').addEventListener('click', () => {
       arvrManager.launchAR();
     });
+
+    // Mobile Gyro VR Motion Tracking Button Handler
+    const btnGyroHeader = document.getElementById('btn-gyro');
+    const btnGyroTool = document.getElementById('btn-gyro-tool');
+    const btnGyroWalk = document.getElementById('btn-gyro-walk');
+
+    async function handleGyroToggle() {
+      const isActive = await controlManager.toggleGyro();
+      [btnGyroHeader, btnGyroTool, btnGyroWalk].forEach((btn) => {
+        if (btn) btn.classList.toggle('active', isActive);
+      });
+    }
+
+    if (btnGyroHeader) btnGyroHeader.addEventListener('click', handleGyroToggle);
+    if (btnGyroTool) btnGyroTool.addEventListener('click', handleGyroToggle);
+    if (btnGyroWalk) btnGyroWalk.addEventListener('click', handleGyroToggle);
 
     const dpadDirs = ['up', 'down', 'left', 'right'];
     dpadDirs.forEach((dir) => {
