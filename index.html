@@ -712,13 +712,12 @@
         this.renderer = new THREE.WebGLRenderer({
           antialias: true,
           alpha: true,
-          powerPreference: 'high-performance',
-          preserveDrawingBuffer: true
+          powerPreference: 'high-performance'
         });
         this.renderer.setSize(window.innerWidth, window.innerHeight);
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         this.renderer.shadowMap.enabled = true;
-        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.shadowMap.type = THREE.PCFShadowMap;
         this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         this.renderer.toneMappingExposure = 1.35;
         this.renderer.xr.enabled = true;
@@ -735,6 +734,7 @@
         this.modelBox = null;
         this.modelCenter = new THREE.Vector3();
         this.modelSize = new THREE.Vector3();
+        this.colliders = [];
 
         window.addEventListener('resize', this.onWindowResize.bind(this));
       }
@@ -746,8 +746,8 @@
         this.dirLight = new THREE.DirectionalLight('#ffffff', 2.4);
         this.dirLight.position.set(35, 65, 35);
         this.dirLight.castShadow = true;
-        this.dirLight.shadow.mapSize.width = 4096;
-        this.dirLight.shadow.mapSize.height = 4096;
+        this.dirLight.shadow.mapSize.width = 2048;
+        this.dirLight.shadow.mapSize.height = 2048;
         this.dirLight.shadow.camera.near = 0.5;
         this.dirLight.shadow.camera.far = 160;
         
@@ -814,21 +814,6 @@
           url,
           (gltf) => {
             this.model = gltf.scene;
-            this.model.traverse((child) => {
-              if (child.isMesh) {
-                child.castShadow = true;
-                child.receiveShadow = true;
-                if (child.geometry) {
-                  child.geometry.computeVertexNormals();
-                }
-                if (child.material) {
-                  child.material.flatShading = false;
-                  child.material.roughness = 0.75;
-                  child.material.metalness = 0.02;
-                  child.material.needsUpdate = true;
-                }
-              }
-            });
 
             this.modelBox = new THREE.Box3().setFromObject(this.model);
             this.modelBox.getCenter(this.modelCenter);
@@ -838,7 +823,35 @@
             this.model.position.z = -this.modelCenter.z;
             this.model.position.y = -this.modelBox.min.y;
 
+            // Add model to scene FIRST so world matrices are accurately calculated
             this.scene.add(this.model);
+            this.scene.updateMatrixWorld(true);
+
+            this.colliders = [];
+            this.model.traverse((child) => {
+              if (child.isMesh) {
+                child.castShadow = true;
+                child.receiveShadow = true;
+                if (child.geometry) {
+                  child.geometry.computeVertexNormals();
+                  if (!child.geometry.boundingBox) {
+                    child.geometry.computeBoundingBox();
+                  }
+                  if (!child.geometry.boundingSphere) {
+                    child.geometry.computeBoundingSphere(); // Crucial for fast Raycaster rejection
+                  }
+                }
+                if (child.material) {
+                  child.material.flatShading = false;
+                  child.material.roughness = 0.75;
+                  child.material.metalness = 0.02;
+                  child.material.needsUpdate = true;
+                }
+                this.colliders.push(child);
+              }
+            });
+            console.log('[Collider] Using', this.colliders.length, 'mesh colliders');
+
             if (onLoad) onLoad(this.model, this.modelBox, this.modelSize);
           },
           (xhr) => {
@@ -875,6 +888,30 @@
       render() {
         this.renderer.render(this.scene, this.camera);
       }
+
+      // Performance: reduce render workload during walk mode
+      enterWalkPerformance() {
+        this._savedPixelRatio = this.renderer.getPixelRatio();
+        this._savedFar = this.camera.far;
+        this._savedFogDensity = this.scene.fog ? this.scene.fog.density : null;
+        this.renderer.setPixelRatio(1.0);
+        this.camera.far = 120;
+        this.camera.updateProjectionMatrix();
+        if (this.scene.fog) this.scene.fog.density = 0.012;
+      }
+
+      exitWalkPerformance() {
+        if (this._savedPixelRatio !== undefined) {
+          this.renderer.setPixelRatio(this._savedPixelRatio);
+        }
+        if (this._savedFar !== undefined) {
+          this.camera.far = this._savedFar;
+          this.camera.updateProjectionMatrix();
+        }
+        if (this._savedFogDensity !== null && this._savedFogDensity !== undefined && this.scene.fog) {
+          this.scene.fog.density = this._savedFogDensity;
+        }
+      }
     }
 
     // === 2. CONTROL MANAGER ===
@@ -884,6 +921,19 @@
         this.domElement = domElement;
         this.onCoordUpdate = onCoordUpdate;
         this.mode = 'orbit';
+
+        this.colliders = [];
+        this.raycaster = new THREE.Raycaster();
+
+        // Pre-allocated vectors (reused every frame, zero garbage collection)
+        this._rayOrigin = new THREE.Vector3();
+        this._rayDir = new THREE.Vector3();
+
+        // Jump system
+        this.isJumping = false;
+        this.jumpVelocity = 0;
+        this.gravity = 15;
+        this.jumpForce = 6.5;
 
         this.orbitControls = new OrbitControls(this.camera, this.domElement);
         this.orbitControls.enableDamping = true;
@@ -924,8 +974,141 @@
         this.gyroListenerBound = false;
         this.lastScreenAngle = null;
 
+        // Spatial Partitioning (Performance Fix)
+        this.activeColliders = [];
+        this.candidateColliders = [];
+        this.colliderSpheres = [];
+        this.colliderBoxes = [];
+        this.lastUpdatePos = new THREE.Vector3(99999, 99999, 99999);
+
+        // Pre-allocated quaternions to avoid GC during walk
+        this._qYaw = new THREE.Quaternion();
+        this._qPitch = new THREE.Quaternion();
+        this._axisY = new THREE.Vector3(0, 1, 0);
+        this._axisX = new THREE.Vector3(1, 0, 0);
+
         this.initKeyboardListeners();
         this.initTouchLookListeners();
+      }
+
+      setColliders(colliders) {
+        this.colliders = colliders || [];
+        this.colliderSpheres = [];
+        this.colliderBoxes = [];
+        // Pre-compute world bounding spheres and boxes for extreme performance
+        for (let i = 0; i < this.colliders.length; i++) {
+          const c = this.colliders[i];
+          if (c.geometry) {
+            if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere();
+            if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+
+            const s = c.geometry.boundingSphere.clone();
+            s.applyMatrix4(c.matrixWorld);
+            this.colliderSpheres.push(s);
+
+            const b = c.geometry.boundingBox.clone();
+            b.applyMatrix4(c.matrixWorld);
+            this.colliderBoxes.push(b);
+          } else {
+            this.colliderSpheres.push(null);
+            this.colliderBoxes.push(null);
+          }
+        }
+      }
+
+      // Jump trigger
+      triggerJump() {
+        if (this.mode !== 'walk') return;
+        if (!this.isJumping) {
+          this.isJumping = true;
+          this.jumpVelocity = this.jumpForce;
+        }
+      }
+
+      applyCollisionAndMove(delta) {
+        const stepX = this.velocity.x * delta;
+        const stepZ = this.velocity.z * delta;
+        const moveDist = Math.hypot(stepX, stepZ);
+
+        // --- Handle Jump / Gravity ---
+        if (this.isJumping) {
+          this.jumpVelocity -= this.gravity * delta;
+          this.camera.position.y += this.jumpVelocity * delta;
+          if (this.camera.position.y <= this.eyeHeight) {
+            this.camera.position.y = this.eyeHeight;
+            this.isJumping = false;
+            this.jumpVelocity = 0;
+          }
+        } else if (this.lockHeight) {
+          this.camera.position.y = this.eyeHeight;
+        }
+
+        // --- Raycaster Collision (ray FROM old position TOWARD new position) ---
+        if (this.colliders.length > 0 && moveDist > 0.001) {
+          const playerRadius = 0.55;
+          const waistY = this.camera.position.y - 0.9;
+          const rayFar = moveDist + playerRadius;
+
+          // Ray starts at CURRENT position, points toward movement
+          this._rayDir.set(stepX, 0, stepZ).normalize();
+          this._rayOrigin.set(this.camera.position.x, waistY, this.camera.position.z);
+
+          this.raycaster.set(this._rayOrigin, this._rayDir);
+          this.raycaster.far = rayFar;
+          this.raycaster.near = 0;
+
+          // High-precision bounding box & sphere pre-filtering (0.005ms)
+          this.candidateColliders.length = 0;
+          for (let i = 0; i < this.colliders.length; i++) {
+            const s = this.colliderSpheres[i];
+            if (s) {
+              const distToCenter = this._rayOrigin.distanceTo(s.center);
+              if (distToCenter - s.radius > rayFar + 0.3) continue;
+            }
+            const b = this.colliderBoxes[i];
+            if (b) {
+              if (waistY < b.min.y - 0.2 || waistY > b.max.y + 0.2) continue;
+              if (b.distanceToPoint(this._rayOrigin) > rayFar + 0.3) continue;
+            }
+            this.candidateColliders.push(this.colliders[i]);
+          }
+
+          if (this.candidateColliders.length > 0) {
+            const hits = this.raycaster.intersectObjects(this.candidateColliders, false);
+
+            if (hits.length > 0 && hits[0].distance < rayFar) {
+              // Wall detected! Stop at safe distance before wall
+              const safeDist = Math.max(0, hits[0].distance - playerRadius);
+              if (safeDist < moveDist) {
+                // Can only move partially
+                const ratio = safeDist / moveDist;
+                this.camera.position.x += stepX * ratio;
+                this.camera.position.z += stepZ * ratio;
+                this.velocity.x *= 0.05;
+                this.velocity.z *= 0.05;
+              } else {
+                // Wall is far enough, move normally
+                this.camera.position.x += stepX;
+                this.camera.position.z += stepZ;
+              }
+            } else {
+              // No wall, move freely
+              this.camera.position.x += stepX;
+              this.camera.position.z += stepZ;
+            }
+          } else {
+            this.camera.position.x += stepX;
+            this.camera.position.z += stepZ;
+          }
+        } else if (moveDist > 0.001) {
+          this.camera.position.x += stepX;
+          this.camera.position.z += stepZ;
+        }
+
+        // World bounds clamp
+        const maxBound = 55;
+        this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -maxBound, maxBound);
+        this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -maxBound, maxBound);
       }
 
       setJoystickInput(x, y) {
@@ -1013,6 +1196,10 @@
           this.orbitControls.enabled = false;
           this.orbitControls.autoRotate = false;
           this.camera.position.y = this.eyeHeight;
+          this.velocity.set(0, 0, 0);
+          this.isJumping = false;
+          this.jumpVelocity = 0;
+          this.playerOnFloor = true;
           
           const dir = new THREE.Vector3();
           this.camera.getWorldDirection(dir);
@@ -1037,6 +1224,9 @@
         this.transitionEndTarget.copy(targetLookAt);
 
         this.orbitControls.enabled = false;
+        this.velocity.set(0, 0, 0);
+        this.isJumping = false;
+        this.jumpVelocity = 0;
       }
 
       setSpeed(speedType) {
@@ -1062,6 +1252,8 @@
         this.yaw = 0;
         this.pitch = 0;
         this.velocity.set(0, 0, 0);
+        this.isJumping = false;
+        this.jumpVelocity = 0;
         this.orbitControls.autoRotate = !this.isGyroActive;
       }
 
@@ -1074,6 +1266,7 @@
             case 'KeyA': case 'ArrowLeft': this.keys.left = true; break;
             case 'KeyD': case 'ArrowRight': this.keys.right = true; break;
             case 'ShiftLeft': case 'ShiftRight': this.keys.sprint = true; break;
+            case 'Space': e.preventDefault(); this.triggerJump(); break;
           }
         });
 
@@ -1189,16 +1382,7 @@
             this.velocity.x += (targetVelX - this.velocity.x) * Math.min(delta * 10, 1.0);
             this.velocity.z += (targetVelZ - this.velocity.z) * Math.min(delta * 10, 1.0);
 
-            this.camera.position.x += this.velocity.x * delta;
-            this.camera.position.z += this.velocity.z * delta;
-
-            const maxBound = 45;
-            this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -maxBound, maxBound);
-            this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -maxBound, maxBound);
-
-            if (this.lockHeight) {
-              this.camera.position.y = this.eyeHeight;
-            }
+            this.applyCollisionAndMove(delta);
           }
         } else if (this.mode === 'orbit') {
           this.orbitControls.update();
@@ -1225,38 +1409,42 @@
           this.velocity.x += (targetVelX - this.velocity.x) * Math.min(delta * 10, 1.0);
           this.velocity.z += (targetVelZ - this.velocity.z) * Math.min(delta * 10, 1.0);
 
-          this.camera.position.x += this.velocity.x * delta;
-          this.camera.position.z += this.velocity.z * delta;
+          this.applyCollisionAndMove(delta);
 
-          const maxBound = 45;
-          this.camera.position.x = THREE.MathUtils.clamp(this.camera.position.x, -maxBound, maxBound);
-          this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z, -maxBound, maxBound);
-
-          if (this.lockHeight) {
-            this.camera.position.y = this.eyeHeight;
-          }
-
-          const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw);
-          const qPitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), this.pitch);
-          this.camera.quaternion.copy(qYaw.multiply(qPitch));
+          this._qYaw.setFromAxisAngle(this._axisY, this.yaw);
+          this._qPitch.setFromAxisAngle(this._axisX, this.pitch);
+          this.camera.quaternion.copy(this._qYaw).multiply(this._qPitch);
         }
 
         if (this.onCoordUpdate) {
           const pos = this.camera.position;
-          this.onCoordUpdate(pos.x.toFixed(2), pos.y.toFixed(2), pos.z.toFixed(2));
+          const fx = pos.x.toFixed(2);
+          const fy = pos.y.toFixed(2);
+          const fz = pos.z.toFixed(2);
+          if (fx !== this._lastCoordX || fy !== this._lastCoordY || fz !== this._lastCoordZ) {
+            this._lastCoordX = fx;
+            this._lastCoordY = fy;
+            this._lastCoordZ = fz;
+            this.onCoordUpdate(fx, fy, fz);
+          }
         }
       }
     }
 
-    // === 3. VIRTUAL TOUCH JOYSTICK CONTROLLER ===
+    // === 3. VIRTUAL TOUCH JOYSTICK CONTROLLER (with Double-Tap Jump) ===
     class VirtualJoystick {
-      constructor(container, knob, onChange) {
+      constructor(container, knob, onChange, onJump) {
         this.container = container;
         this.knob = knob;
         this.onChange = onChange;
+        this.onJump = onJump;
         this.active = false;
         this.touchId = null;
         this.maxRadius = 32;
+
+        // Double-tap detection for jump
+        this.lastTapTime = 0;
+        this.doubleTapThreshold = 350; // ms
 
         this.initEvents();
       }
@@ -1264,6 +1452,16 @@
       initEvents() {
         const handleStart = (e) => {
           e.preventDefault();
+
+          // Double-tap jump detection
+          const now = Date.now();
+          if (now - this.lastTapTime < this.doubleTapThreshold) {
+            if (this.onJump) this.onJump();
+            this.lastTapTime = 0;
+          } else {
+            this.lastTapTime = now;
+          }
+
           if (this.active) return;
           const touch = e.touches ? e.touches[0] : e;
           this.touchId = touch.identifier !== undefined ? touch.identifier : 'mouse';
@@ -1387,6 +1585,7 @@
         progressText.textContent = `${percent}%`;
       },
       (model, box, size) => {
+        controlManager.setColliders(sceneManager.colliders);
         const maxDim = Math.max(size.x, size.y, size.z);
         sceneManager.camera.position.set(0, maxDim * 0.6, maxDim * 1.3);
         sceneManager.camera.lookAt(0, box.max.y * 0.4, 0);
@@ -1410,6 +1609,9 @@
         btnOrbit.classList.remove('active');
         walkOverlay.classList.remove('hidden');
         controlManager.setMode('walk');
+        sceneManager.renderer.shadowMap.autoUpdate = false;
+        sceneManager.renderer.shadowMap.needsUpdate = true;
+        sceneManager.enterWalkPerformance();
         if (modeStatusText) modeStatusText.textContent = 'وضع المشي التفاعلي';
       });
     });
@@ -1420,6 +1622,8 @@
       walkOverlay.classList.add('hidden');
       heroStartContainer.classList.remove('hidden');
       controlManager.setMode('orbit');
+      sceneManager.renderer.shadowMap.autoUpdate = true;
+      sceneManager.exitWalkPerformance();
       if (modeStatusText) modeStatusText.textContent = 'نظرة عامة (360°)';
     });
 
@@ -1431,17 +1635,23 @@
       controlManager.animateToEntrance(entrancePos, entranceLookAt, () => {
         walkOverlay.classList.remove('hidden');
         controlManager.setMode('walk');
+        sceneManager.renderer.shadowMap.autoUpdate = false;
+        sceneManager.renderer.shadowMap.needsUpdate = true;
+        sceneManager.enterWalkPerformance();
         if (modeStatusText) modeStatusText.textContent = 'وضع المشي التفاعلي';
       });
     });
 
-    // Initialize Touch Joystick
+    // Initialize Touch Joystick with Double-Tap Jump
     const joystickContainer = document.getElementById('joystick-container');
     const joystickKnob = document.getElementById('joystick-knob');
     if (joystickContainer && joystickKnob) {
-      new VirtualJoystick(joystickContainer, joystickKnob, (x, y) => {
-        controlManager.setJoystickInput(x, y);
-      });
+      new VirtualJoystick(
+        joystickContainer,
+        joystickKnob,
+        (x, y) => { controlManager.setJoystickInput(x, y); },
+        () => { controlManager.triggerJump(); }
+      );
     }
 
     // UI Hide / Show Toggle Buttons
@@ -1495,6 +1705,8 @@
       btnWalk.classList.remove('active');
       walkOverlay.classList.add('hidden');
       controlManager.setMode('orbit');
+      sceneManager.renderer.shadowMap.autoUpdate = true;
+      sceneManager.exitWalkPerformance();
       if (modeStatusText) modeStatusText.textContent = 'نظرة عامة (360°)';
     });
 
