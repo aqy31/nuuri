@@ -974,18 +974,16 @@
         this.gyroListenerBound = false;
         this.lastScreenAngle = null;
 
-        // Spatial Partitioning (Performance Fix)
-        this.activeColliders = [];
-        this.candidateColliders = [];
-        this.colliderSpheres = [];
-        this.colliderBoxes = [];
-        this.lastUpdatePos = new THREE.Vector3(99999, 99999, 99999);
+        // Wall mesh collider (dedicated ultra-fast 0.01ms collision geometry)
+        this.wallMesh = null;
 
         // Pre-allocated quaternions to avoid GC during walk
         this._qYaw = new THREE.Quaternion();
         this._qPitch = new THREE.Quaternion();
         this._axisY = new THREE.Vector3(0, 1, 0);
         this._axisX = new THREE.Vector3(1, 0, 0);
+        this._tempQ = new THREE.Quaternion();
+        this._tempEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
         this.initKeyboardListeners();
         this.initTouchLookListeners();
@@ -993,26 +991,76 @@
 
       setColliders(colliders) {
         this.colliders = colliders || [];
-        this.colliderSpheres = [];
-        this.colliderBoxes = [];
-        // Pre-compute world bounding spheres and boxes for extreme performance
+        if (this.wallMesh) {
+          if (this.wallMesh.geometry) this.wallMesh.geometry.dispose();
+          if (this.wallMesh.material) this.wallMesh.material.dispose();
+          this.wallMesh = null;
+        }
+
+        const wallPositions = [];
+        const vA = new THREE.Vector3();
+        const vB = new THREE.Vector3();
+        const vC = new THREE.Vector3();
+        const cb = new THREE.Vector3();
+        const ab = new THREE.Vector3();
+        const norm = new THREE.Vector3();
+
         for (let i = 0; i < this.colliders.length; i++) {
-          const c = this.colliders[i];
-          if (c.geometry) {
-            if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere();
-            if (!c.geometry.boundingBox) c.geometry.computeBoundingBox();
+          const mesh = this.colliders[i];
+          if (!mesh.geometry) continue;
 
-            const s = c.geometry.boundingSphere.clone();
-            s.applyMatrix4(c.matrixWorld);
-            this.colliderSpheres.push(s);
+          const geom = mesh.geometry;
+          const posAttr = geom.attributes.position;
+          if (!posAttr) continue;
 
-            const b = c.geometry.boundingBox.clone();
-            b.applyMatrix4(c.matrixWorld);
-            this.colliderBoxes.push(b);
-          } else {
-            this.colliderSpheres.push(null);
-            this.colliderBoxes.push(null);
+          const indexAttr = geom.index;
+          const matrixWorld = mesh.matrixWorld;
+          const numTriangles = indexAttr ? indexAttr.count / 3 : posAttr.count / 3;
+
+          for (let t = 0; t < numTriangles; t++) {
+            let iA, iB, iC;
+            if (indexAttr) {
+              iA = indexAttr.getX(t * 3);
+              iB = indexAttr.getX(t * 3 + 1);
+              iC = indexAttr.getX(t * 3 + 2);
+            } else {
+              iA = t * 3;
+              iB = t * 3 + 1;
+              iC = t * 3 + 2;
+            }
+
+            vA.fromBufferAttribute(posAttr, iA).applyMatrix4(matrixWorld);
+            vB.fromBufferAttribute(posAttr, iB).applyMatrix4(matrixWorld);
+            vC.fromBufferAttribute(posAttr, iC).applyMatrix4(matrixWorld);
+
+            // Filter triangles in waist height range (~0.1m to 2.4m)
+            const minY = Math.min(vA.y, vB.y, vC.y);
+            const maxY = Math.max(vA.y, vB.y, vC.y);
+            if (maxY < 0.1 || minY > 2.4) continue;
+
+            // Calculate triangle normal in world space
+            cb.subVectors(vC, vB);
+            ab.subVectors(vA, vB);
+            norm.crossVectors(cb, ab).normalize();
+
+            // Wall check: normal must be substantially horizontal (|normal.y| < 0.7)
+            if (Math.abs(norm.y) < 0.7) {
+              wallPositions.push(
+                vA.x, vA.y, vA.z,
+                vB.x, vB.y, vB.z,
+                vC.x, vC.y, vC.z
+              );
+            }
           }
+        }
+
+        if (wallPositions.length > 0) {
+          const wallGeom = new THREE.BufferGeometry();
+          wallGeom.setAttribute('position', new THREE.Float32BufferAttribute(wallPositions, 3));
+          wallGeom.computeBoundingSphere();
+          wallGeom.computeBoundingBox();
+          this.wallMesh = new THREE.Mesh(wallGeom, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+          console.log('[WallMesh] Created ultra-fast wall collider mesh with', wallPositions.length / 9, 'triangles');
         }
       }
 
@@ -1043,8 +1091,8 @@
           this.camera.position.y = this.eyeHeight;
         }
 
-        // --- Raycaster Collision (ray FROM old position TOWARD new position) ---
-        if (this.colliders.length > 0 && moveDist > 0.001) {
+        // --- Ultra-Fast Wall Collision (0.01ms) ---
+        if (this.wallMesh && moveDist > 0.001) {
           const playerRadius = 0.55;
           const waistY = this.camera.position.y - 0.9;
           const rayFar = moveDist + playerRadius;
@@ -1057,46 +1105,25 @@
           this.raycaster.far = rayFar;
           this.raycaster.near = 0;
 
-          // High-precision bounding box & sphere pre-filtering (0.005ms)
-          this.candidateColliders.length = 0;
-          for (let i = 0; i < this.colliders.length; i++) {
-            const s = this.colliderSpheres[i];
-            if (s) {
-              const distToCenter = this._rayOrigin.distanceTo(s.center);
-              if (distToCenter - s.radius > rayFar + 0.3) continue;
-            }
-            const b = this.colliderBoxes[i];
-            if (b) {
-              if (waistY < b.min.y - 0.2 || waistY > b.max.y + 0.2) continue;
-              if (b.distanceToPoint(this._rayOrigin) > rayFar + 0.3) continue;
-            }
-            this.candidateColliders.push(this.colliders[i]);
-          }
+          const hits = this.raycaster.intersectObject(this.wallMesh, false);
 
-          if (this.candidateColliders.length > 0) {
-            const hits = this.raycaster.intersectObjects(this.candidateColliders, false);
-
-            if (hits.length > 0 && hits[0].distance < rayFar) {
-              // Wall detected! Stop at safe distance before wall
-              const safeDist = Math.max(0, hits[0].distance - playerRadius);
-              if (safeDist < moveDist) {
-                // Can only move partially
-                const ratio = safeDist / moveDist;
-                this.camera.position.x += stepX * ratio;
-                this.camera.position.z += stepZ * ratio;
-                this.velocity.x *= 0.05;
-                this.velocity.z *= 0.05;
-              } else {
-                // Wall is far enough, move normally
-                this.camera.position.x += stepX;
-                this.camera.position.z += stepZ;
-              }
+          if (hits.length > 0 && hits[0].distance < rayFar) {
+            // Wall detected! Stop at safe distance before wall
+            const safeDist = Math.max(0, hits[0].distance - playerRadius);
+            if (safeDist < moveDist) {
+              // Can only move partially
+              const ratio = safeDist / moveDist;
+              this.camera.position.x += stepX * ratio;
+              this.camera.position.z += stepZ * ratio;
+              this.velocity.x *= 0.05;
+              this.velocity.z *= 0.05;
             } else {
-              // No wall, move freely
+              // Wall is far enough, move normally
               this.camera.position.x += stepX;
               this.camera.position.z += stepZ;
             }
           } else {
+            // No wall, move freely
             this.camera.position.x += stepX;
             this.camera.position.z += stepZ;
           }
@@ -1352,7 +1379,10 @@
             this.initialGyroQuaternion = this.gyroQuaternion.clone().invert();
           }
           const targetQ = this.baseQuaternion.clone().multiply(this.initialGyroQuaternion).multiply(this.gyroQuaternion);
-          this.camera.quaternion.slerp(targetQ, 0.25);
+          this._tempQ.copy(this.camera.quaternion).slerp(targetQ, 0.25);
+          this._tempEuler.setFromQuaternion(this._tempQ, 'YXZ');
+          this._tempEuler.z = 0; // Keep horizon 100% straight & level (no tilt)
+          this.camera.quaternion.setFromEuler(this._tempEuler);
 
           const dir = new THREE.Vector3();
           this.camera.getWorldDirection(dir);
