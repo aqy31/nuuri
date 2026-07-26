@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Nuuri 3D - منصة المشي والواقع المعزز (AR)</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#050505">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Nuuri 3D">
+  <link rel="apple-touch-icon" href="./logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -133,6 +139,30 @@
     @keyframes spin {
       0% { transform: rotate(0deg); }
       100% { transform: rotate(360deg); }
+    }
+
+    .loader-header-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .loader-logo-img {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .brand-logo-img {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
     }
 
     .logo-title {
@@ -581,7 +611,10 @@
       <div class="spinner">
         <div class="spinner-ring"></div>
       </div>
-      <h1 class="logo-title">NUURI <span>3D</span></h1>
+      <div class="loader-header-brand">
+        <img src="./logo.png" alt="Nuuri Logo" class="loader-logo-img">
+        <h1 class="logo-title" style="margin-bottom: 0;">NUURI <span>3D</span></h1>
+      </div>
       <div class="progress-bar-container">
         <div id="progress-bar" class="progress-bar-fill" style="width: 0%;"></div>
       </div>
@@ -598,6 +631,7 @@
   <header id="top-header" class="glass-header">
     <div class="header-left">
       <div class="app-brand">
+        <img src="./logo.png" alt="Nuuri Logo" class="brand-logo-img">
         <span class="brand-name">NUURI</span>
       </div>
       <div class="mode-badge">
@@ -1782,6 +1816,15 @@
       controlManager.update(delta);
       sceneManager.render();
     });
+
+    // Service Worker Registration for PWA Offline Support
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('[PWA] Service Worker registered successfully:', reg.scope))
+          .catch(err => console.log('[PWA] Service Worker registration failed:', err));
+      });
+    }
   </script>
 </body>
 </html>
